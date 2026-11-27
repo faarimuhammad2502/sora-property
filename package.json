@@ -1,0 +1,10 @@
+{
+  "name": "sora-property",
+  "private": true,
+  "version": "1.0.0",
+  "description": "SORA Property — Where Architecture Meets the Sky",
+  "scripts": {
+    "build:hardened": "node scripts/build-dist.mjs"
+  },
+  "author": "Muhammad Faari Akbar (MFA-EV)"
+}
