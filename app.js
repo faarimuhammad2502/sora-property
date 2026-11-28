@@ -327,13 +327,25 @@ function formatRupiah(num) {
 }
 
 // Kalkulasi Matematis KPR Anuitas
+function clampKprNumber(val, min, max, fallback) {
+  const n = Number(val);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+}
+
 function updateKprCalculations() {
+  currentPrice = clampKprNumber(currentPrice, 3000000000, 20000000000, 8800000000);
+  currentDpPercent = clampKprNumber(currentDpPercent, 10, 50, 20);
+  currentTenorYears = clampKprNumber(currentTenorYears, 5, 25, 20);
+  currentRate = clampKprNumber(currentRate, 0.1, 20, 5.5);
+
   const dpNominal = (currentPrice * currentDpPercent) / 100;
   const loanAmount = currentPrice - dpNominal;
   const totalMonths = currentTenorYears * 12;
   const monthlyRate = (currentRate / 100) / 12;
 
-  const monthlyInstallment = Math.round(loanAmount * (monthlyRate / (1 - Math.pow(1 + monthlyRate, -totalMonths))));
+  const monthlyInstallment = monthlyRate > 0
+    ? Math.round(loanAmount * (monthlyRate / (1 - Math.pow(1 + monthlyRate, -totalMonths))))
+    : Math.round(loanAmount / totalMonths);
   const minIncome = Math.round(monthlyInstallment * 2.8);
 
   const priceEl = document.getElementById('priceDisplay');
@@ -406,34 +418,37 @@ function selectVibe(vibeName) {
 }
 
 function calculateKprFor(price, unitTitle) {
-  currentPrice = price;
-  currentTargetUnitName = unitTitle;
+  currentPrice = clampKprNumber(price, 3000000000, 20000000000, 8800000000);
+  currentTargetUnitName = String(unitTitle || 'SORA Unit').slice(0, 80);
   const priceInput = document.getElementById('priceRange');
-  if (priceInput) priceInput.value = price;
+  if (priceInput) priceInput.value = currentPrice;
   updateKprCalculations();
   
   const calcSection = document.getElementById('kalkulator');
   if (calcSection) calcSection.scrollIntoView({ behavior: 'smooth' });
-  showToast('Kalkulator disinkronkan untuk ' + unitTitle);
+  showToast('Kalkulator disinkronkan untuk ' + currentTargetUnitName);
 }
 
 function sendKprToWhatsapp() {
+  updateKprCalculations();
   const dpNominal = (currentPrice * currentDpPercent) / 100;
   const loanAmount = currentPrice - dpNominal;
   const totalMonths = currentTenorYears * 12;
   const monthlyRate = (currentRate / 100) / 12;
-  const monthlyInstallment = Math.round(loanAmount * (monthlyRate / (1 - Math.pow(1 + monthlyRate, -totalMonths))));
+  const monthlyInstallment = monthlyRate > 0
+    ? Math.round(loanAmount * (monthlyRate / (1 - Math.pow(1 + monthlyRate, -totalMonths))))
+    : Math.round(loanAmount / totalMonths);
 
-  const message = `Halo SORA Property, saya ingin berkonsultasi mengenai rencana kepemilikan hunian:%0A%0A` +
-    `• Target Unit: ${currentTargetUnitName}%0A` +
-    `• Harga Properti: ${formatRupiah(currentPrice)}%0A` +
-    `• Uang Muka (DP ${currentDpPercent}%): ${formatRupiah(dpNominal)}%0A` +
-    `• Tenor: ${currentTenorYears} Tahun%0A` +
-    `• Estimasi Cicilan: ${formatRupiah(monthlyInstallment)}/bulan%0A` +
-    `• Vibe Suasana: ${currentVibe}%0A%0A` +
+  const rawMessage = `Halo SORA Property, saya ingin berkonsultasi mengenai rencana kepemilikan hunian:\n\n` +
+    `• Target Unit: ${currentTargetUnitName}\n` +
+    `• Harga Properti: ${formatRupiah(currentPrice)}\n` +
+    `• Uang Muka (DP ${currentDpPercent}%): ${formatRupiah(dpNominal)}\n` +
+    `• Tenor: ${currentTenorYears} Tahun\n` +
+    `• Estimasi Cicilan: ${formatRupiah(monthlyInstallment)}/bulan\n` +
+    `• Vibe Suasana: ${currentVibe}\n\n` +
     `Mohon informasi ketersediaan unit dan jadwal sesi private tour. Terima kasih.`;
 
-  window.open(`https://wa.me/6281234567890?text=${message}`, '_blank');
+  window.open(`https://wa.me/6281234567890?text=${encodeURIComponent(rawMessage)}`, '_blank', 'noopener,noreferrer');
 }
 
 // ========================================================
@@ -1028,7 +1043,7 @@ function sendPrivateTourForCurrentModal() {
   if (!unit) return;
 
   const msg = `Halo SORA Property, saya telah mempelajari denah lantai dan galeri arsitektur untuk *${unit.title}* (${unit.location} • ${formatRupiah(unit.price)}). Saya ingin menjadwalkan private walkthrough tour bersama konsultan kurator SORA.`;
-  window.open(`https://wa.me/6281234567890?text=${encodeURIComponent(msg)}`, '_blank');
+  window.open(`https://wa.me/6281234567890?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
 }
 
 // ========================================================
@@ -1130,7 +1145,7 @@ function exportSoraiResultToWa() {
   const title = document.getElementById('soraiMatchTitle')?.innerText || 'SORA Unit';
   const price = document.getElementById('soraiMatchPrice')?.innerText || '';
   const msg = `Halo SORA Property, asisten SORAI merekomendasikan unit *${title}* (${price}) sesuai dengan profil kebutuhan ruang saya. Saya ingin menindaklanjuti untuk sesi diskusi privat.`;
-  window.open(`https://wa.me/6281234567890?text=${encodeURIComponent(msg)}`, '_blank');
+  window.open(`https://wa.me/6281234567890?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
 }
 
 function askSoraiFromMatcher() {
@@ -1215,16 +1230,34 @@ function askPresetQuestion(index) {
 function handleCustomAsk() {
   const inputEl = document.getElementById('customAskInput');
   if (!inputEl) return;
-  const input = inputEl.value.trim();
+  const input = inputEl.value.trim().slice(0, 300);
   if (!input) return;
 
   const answerBox = document.getElementById('askAnswerText');
   if (answerBox) {
-    answerBox.innerHTML = `<span class="inline-flex items-center gap-1.5 py-1 text-[#CBB38B] font-mono text-xs"><span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span> <span class="ml-2">SORAI sedang menelaah aspek spasial: "${input}"...</span></span>`;
-    
+    answerBox.textContent = '';
+    const loadingWrap = document.createElement('span');
+    loadingWrap.className = 'inline-flex items-center gap-1.5 py-1 text-[#CBB38B] font-mono text-xs';
+    for (let i = 0; i < 3; i++) {
+      const dot = document.createElement('span');
+      dot.className = 'typing-dot';
+      loadingWrap.appendChild(dot);
+    }
+    const loadingText = document.createElement('span');
+    loadingText.className = 'ml-2';
+    loadingText.textContent = `SORAI sedang menelaah aspek spasial: "${input}"...`;
+    loadingWrap.appendChild(loadingText);
+    answerBox.appendChild(loadingWrap);
+
     setTimeout(() => {
       answerBox.style.opacity = '0';
-      answerBox.innerHTML = `Dari tinjauan arsitektur SORA terhadap <em>"${input}"</em>:<br><br>Pertimbangan utama hunian ini bertumpu pada keselarasan orientasi angin lokal, materialitas jujur yang minim biaya perawatan jangka panjang, serta privasi akustik dari kebisingan luar. Kamu dapat mendiskusikan kustomisasi zonasi ini langsung dengan kurator arsitek SORA saat Private Viewing.`;
+      answerBox.textContent = '';
+      answerBox.append('Dari tinjauan arsitektur SORA terhadap ');
+      const em = document.createElement('em');
+      em.textContent = `"${input}"`;
+      answerBox.appendChild(em);
+      answerBox.append(':', document.createElement('br'), document.createElement('br'));
+      answerBox.append('Pertimbangan utama hunian ini bertumpu pada keselarasan orientasi angin lokal, materialitas jujur yang minim biaya perawatan jangka panjang, serta privasi akustik dari kebisingan luar. Kamu dapat mendiskusikan kustomisasi zonasi ini langsung dengan kurator arsitek SORA saat Private Viewing.');
       answerBox.style.transition = 'opacity 0.4s ease';
       requestAnimationFrame(() => {
         answerBox.style.opacity = '1';

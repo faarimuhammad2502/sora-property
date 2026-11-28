@@ -8,7 +8,7 @@ const CONFIG = {
   htmlFiles: ['index.html'],
   jsFiles: ['app.js'],
   cssFiles: ['style.css'],
-  staticFiles: ['favicon.ico', 'favicon.png', 'favicon.svg'],
+  staticFiles: ['favicon.ico', 'favicon.png', 'favicon.svg', 'vercel.json', 'trailer/trailer.html'],
   copyDirs: ['assets']
 };
 
@@ -106,7 +106,11 @@ function build() {
   }
   for (const file of CONFIG.staticFiles) {
     const src = path.join(rootDir, file);
-    if (fs.existsSync(src)) fs.copyFileSync(src, path.join(distDir, file));
+    if (fs.existsSync(src)) {
+      const dest = path.join(distDir, file);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.copyFileSync(src, dest);
+    }
   }
   for (const dir of CONFIG.copyDirs) copyRecursive(path.join(rootDir, dir), path.join(distDir, dir));
 }
